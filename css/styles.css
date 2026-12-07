@@ -1,0 +1,707 @@
+/* CatchUp: Campus Transit Recovery Copilot
+ * Mixed Maximalist-Minimalist Transit Design System
+ * Warm architectural daylight neutrals + high-contrast dark transit boards + cartographic detail
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* Architectural Stone & Daylight Surfaces */
+  --bg-page: #f4f3ef;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-subtle: #f5f5f4;
+  --bg-subtle-hover: #eaeae8;
+  --bg-input: #fafaf9;
+
+  /* High-Contrast Transit Departure Board Surfaces */
+  --board-bg: #111827;
+  --board-well: #1b2434;
+  --board-border: rgba(255, 255, 255, 0.11);
+
+  /* Hairline Borders */
+  --border-subtle: #e5e5e3;
+  --border-strong: #d1d1ce;
+  --border-focus: #1d4ed8;
+
+  /* Corridor Line Identities */
+  --line-guntur: #1d4ed8;
+  --line-vijayawada: #0f766e;
+  --line-tenali: #b45309;
+
+  /* Action & Semantic Accents */
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+
+  --safe: #15803d;
+  --safe-soft: #f0fdf4;
+  --safe-border: #bbf7d0;
+
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --warn-border: #fde68a;
+
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+
+  /* Typography Ink */
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Crisp Elevation */
+  --shadow-shell: 0 1px 2px rgba(24, 24, 27, 0.05), 0 16px 40px -16px rgba(24, 24, 27, 0.1);
+  --shadow-board: 0 12px 28px -10px rgba(17, 24, 39, 0.28);
+  --shadow-modal: 0 24px 54px -14px rgba(24, 24, 27, 0.22), 0 0 0 1px rgba(24, 24, 27, 0.06);
+  --shadow-toast: 0 12px 32px -8px rgba(24, 24, 27, 0.18), 0 0 0 1px rgba(24, 24, 27, 0.08);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+}
+
+body {
+  background-color: var(--bg-page);
+  background-image: radial-gradient(rgba(24, 24, 27, 0.065) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Top Utility Bar */
+.presentation-bar {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 10px -4px rgba(24, 24, 27, 0.06);
+}
+
+/* ================= RESPONSIVE VIEW MODES: LAPTOP vs PHONE ================= */
+
+.app-container {
+  width: 100%;
+  margin: 0 auto;
+  transition: max-width 250ms var(--ease-out), border-radius 250ms var(--ease-out);
+}
+
+.mode-laptop {
+  max-width: 1120px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  box-shadow: var(--shadow-shell);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 700px;
+}
+
+.mode-laptop .phone-hardware-bar,
+.mode-laptop .mobile-bottom-nav {
+  display: none !important;
+}
+
+.mode-laptop .scroll-content {
+  padding: 1.5rem;
+  padding-bottom: 2.25rem;
+}
+
+.mode-phone {
+  max-width: 420px;
+  min-height: 820px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 36px;
+  box-shadow:
+    0 0 0 7px #e7e6e1,
+    0 26px 56px -16px rgba(24, 24, 27, 0.18);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mode-phone .phone-hardware-bar {
+  display: flex !important;
+}
+
+.mode-phone .mobile-bottom-nav {
+  display: flex !important;
+}
+
+.mode-phone .scroll-content {
+  padding: 1rem;
+  padding-bottom: 5.5rem;
+}
+
+@media (max-width: 767px) {
+
+  .mode-phone,
+  .mode-laptop {
+    max-width: 100% !important;
+    min-height: calc(100vh - 1rem) !important;
+    border-radius: 18px !important;
+    box-shadow: var(--shadow-shell) !important;
+  }
+
+  .phone-hardware-bar {
+    display: none !important;
+  }
+
+  .mobile-bottom-nav {
+    display: flex !important;
+  }
+
+  .scroll-content {
+    padding: 1rem !important;
+    padding-bottom: 5.5rem !important;
+  }
+}
+
+.phone-speaker-pill {
+  width: 72px;
+  height: 16px;
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  border-radius: 999px;
+}
+
+/* Minimal Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+/* ================= ARCHITECTURAL CARDS & SURFACES ================= */
+
+.transit-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.transit-well {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+/* High-Contrast Transit Departure Board & Boarding Pass */
+.transit-board {
+  background: linear-gradient(145deg, #0f172a 0%, #172554 58%, #134e4a 100%);
+  color: #f9fafb;
+  border: 1px solid #1e293b;
+  border-radius: 18px;
+  box-shadow: var(--shadow-board);
+  position: relative;
+  overflow: hidden;
+}
+
+.transit-board-well {
+  background-color: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 12px;
+}
+
+/* Corridor Ribbon Accent */
+.corridor-ribbon {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(90deg, #2563eb 0%, #0d9488 52%, #d97706 100%);
+}
+
+/* Soft Tinted Metric Wells */
+.well-blue {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+}
+.well-teal {
+  background-color: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+}
+.well-amber {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+}
+.well-emerald {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 12px;
+}
+.well-rose {
+  background-color: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 12px;
+}
+
+/* Perforated Boarding Pass Ticket Divider */
+.ticket-divider {
+  position: relative;
+  border-top: 1.5px dashed var(--border-strong);
+  margin: 0.75rem 0;
+}
+
+.ticket-divider::before,
+.ticket-divider::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.ticket-divider::before {
+  left: -20px;
+}
+
+.ticket-divider::after {
+  right: -20px;
+}
+
+.ticket-divider-dark {
+  position: relative;
+  border-top: 1.5px dashed rgba(255, 255, 255, 0.16);
+  margin: 0.9rem 0;
+}
+
+.ticket-divider-dark::before,
+.ticket-divider-dark::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
+}
+
+.ticket-divider-dark::before {
+  left: -28px;
+}
+
+.ticket-divider-dark::after {
+  right: -28px;
+}
+
+/* Vertical Transit Route Line for Step Directives */
+.transit-timeline {
+  position: relative;
+}
+
+.transit-timeline::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 22px;
+  bottom: 22px;
+  width: 2px;
+  background: linear-gradient(to bottom, #1d4ed8 0%, #15803d 100%);
+  opacity: 0.25;
+}
+
+/* Corridor Identity Accent Stripes */
+.corridor-stripe-guntur {
+  border-left: 3.5px solid var(--line-guntur);
+}
+
+.corridor-stripe-vijayawada {
+  border-left: 3.5px solid var(--line-vijayawada);
+}
+
+.corridor-stripe-tenali {
+  border-left: 3.5px solid var(--line-tenali);
+}
+
+/* Animated SVG Route Flow (Subtle & Purposeful) */
+.route-flow-dash {
+  stroke-dasharray: 5 5;
+  animation: routeFlow 18s linear infinite;
+}
+
+@keyframes routeFlow {
+  from {
+    stroke-dashoffset: 120;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ================= TACTILE BUTTONS ================= */
+
+.btn-primary {
+  background-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, transform 140ms var(--ease-out);
+  user-select: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    background-color: var(--accent-hover);
+  }
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+.btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 500;
+  border: 1px solid var(--border-subtle);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  user-select: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+  }
+}
+
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+.btn-panic {
+  background-color: #dc2626;
+  color: #ffffff;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color 150ms ease, transform 140ms var(--ease-out);
+  user-select: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-panic:hover {
+    background-color: #b91c1c;
+  }
+}
+
+.btn-panic:active {
+  transform: scale(0.98);
+}
+
+.pressable {
+  transition: transform 140ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  user-select: none;
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* ================= STATUS PILLS ================= */
+
+.badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.badge-neutral {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.badge-blue {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+}
+
+.badge-emerald {
+  background: var(--safe-soft);
+  color: var(--safe);
+  border: 1px solid var(--safe-border);
+}
+
+.badge-amber {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--warn-border);
+}
+
+.badge-rose {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+/* Dark-surface badges for Transit Board */
+.badge-board-rose {
+  background: rgba(220, 38, 38, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.3);
+}
+
+.badge-board-amber {
+  background: rgba(217, 119, 6, 0.2);
+  color: #fcd34d;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.badge-board-emerald {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+/* ================= RADAR SWEEP ================= */
+
+.soft-radar-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+}
+
+.radar-sweep {
+  background: conic-gradient(from 0deg at 50% 50%,
+      transparent 0deg,
+      rgba(29, 78, 216, 0.02) 220deg,
+      rgba(29, 78, 216, 0.16) 360deg);
+  animation: spinRadar 2.2s linear infinite;
+}
+
+@keyframes spinRadar {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Typography */
+.font-display {
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.font-body {
+  font-family: var(--font-sans);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* View Panels */
+.view-panel {
+  animation: panelEnter 200ms var(--ease-out);
+}
+
+.view-panel.hidden {
+  display: none !important;
+}
+
+@keyframes panelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Modals */
+.modal-backdrop {
+  background: rgba(17, 24, 39, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: opacity 180ms var(--ease-out);
+}
+
+.modal-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  box-shadow: var(--shadow-modal);
+  animation: modalEnter 200ms var(--ease-out);
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Student Initials Avatar */
+.avatar-initials {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+/* Toast Notification */
+.toast-container {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--shadow-toast);
+  transition: transform 240ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+.toast-visible {
+  transform: translateY(0) !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+/* Fleet Card */
+.fleet-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.875rem 1rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fleet-card:hover {
+    border-color: var(--border-strong);
+    background-color: #fafaf9;
+  }
+}
+
+.fleet-card.is-sister-route {
+  border-color: var(--accent-border);
+  background-color: #f8faff;
+}
+
+/* Progress Bar */
+.telemetry-progress-track {
+  width: 100%;
+  height: 5px;
+  background: var(--bg-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.telemetry-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 300ms var(--ease-out);
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+
+  .view-panel,
+  .modal-panel {
+    animation: fadeOnly 150ms ease !important;
+  }
+
+  .radar-sweep,
+  .route-flow-dash {
+    animation: none !important;
+  }
+
+  .pressable:active,
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-panic:active {
+    transform: none !important;
+  }
+}
+
+@keyframes fadeOnly {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

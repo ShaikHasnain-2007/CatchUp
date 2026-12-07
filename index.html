@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CatchUp — Campus Transit Recovery | SRM AP</title>
+  <meta name="description" content="Private transit recovery copilot for SRM University AP day scholars. Enter your registration number to compute walking intercepts and alternate routes.">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'sans-serif'],
+            body: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons CDN + Local SVG Icon Engine -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="js/icons.js"></script>
+
+  <!-- Custom Transit Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="min-h-screen text-zinc-900 flex flex-col items-center justify-start p-2 sm:p-4 lg:p-6 font-body">
+
+  <!-- ================= TOP UTILITY & ADMIN CONTROL BAR ================= -->
+  <header class="w-full max-w-[1120px] mb-3 sm:mb-4 presentation-bar rounded-2xl px-3.5 py-2.5 z-40">
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Left: Privacy Indicator + Admin-Only Personas -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="privacyModePill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-semibold">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-blue-700"></i>
+          <span>Private Student Access</span>
+        </span>
+
+        <!-- Admin-Only Quick Personas (Hidden until Admin authenticates) -->
+        <div id="adminPersonasGroup" class="hidden flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs text-zinc-500 font-medium flex items-center gap-1">
+            <i data-lucide="users" class="w-3.5 h-3.5 text-blue-600"></i>
+            Admin:
+          </span>
+          <div id="profileChipsContainer" class="flex items-center gap-1.5 flex-wrap">
+            <!-- Injected only in Admin Mode -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Time Simulator, View Mode, Sound, Admin, Sign Out -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 bg-zinc-100 px-2.5 py-1 rounded-lg border border-zinc-200 text-xs">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
+          <input type="text" id="simulatedTimeInput" aria-label="Simulated Clock Time" class="w-20 bg-white border border-zinc-200 rounded px-1.5 py-0.5 text-zinc-900 font-mono text-center text-xs font-semibold focus:outline-none focus:border-blue-700" value="07:28 AM">
+          <button id="applyTimeBtn" class="px-2 py-0.5 bg-blue-700 hover:bg-blue-800 text-white rounded text-[11px] font-medium pressable">Set</button>
+          <div class="flex items-center gap-0.5 ml-0.5 border-l border-zinc-200 pl-1.5">
+            <button class="quick-time-btn px-1.5 py-0.5 hover:bg-zinc-200/70 rounded text-[11px] font-mono text-zinc-600 pressable" data-mins="2">+2m</button>
+            <button class="quick-time-btn px-1.5 py-0.5 hover:bg-zinc-200/70 rounded text-[11px] font-mono text-zinc-600 pressable" data-mins="6">+6m</button>
+            <button class="quick-time-btn px-1.5 py-0.5 hover:bg-zinc-200/70 rounded text-[11px] font-mono text-zinc-600 pressable" data-mins="12">+12m</button>
+          </div>
+        </div>
+
+        <button id="adminAccessBtn" class="px-2.5 py-1.5 rounded-lg btn-secondary text-xs flex items-center gap-1.5 text-zinc-700" title="Admin Console Login">
+          <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-blue-700"></i>
+          <span id="adminAccessBtnText">Admin</span>
+        </button>
+
+        <button id="toggleViewModeBtn" class="px-2.5 py-1.5 rounded-lg btn-secondary text-xs flex items-center gap-1.5" title="Toggle Laptop and Phone Preview">
+          <i id="viewModeIcon" data-lucide="laptop" class="w-3.5 h-3.5 text-teal-700"></i>
+          <span id="viewModeText">Laptop</span>
+        </button>
+
+        <button id="toggleSoundBtn" class="px-2.5 py-1.5 rounded-lg btn-secondary text-xs flex items-center gap-1.5" title="Toggle Audio Feedback">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-700"></i>
+          <span>Sound On</span>
+        </button>
+
+        <button id="resetDemoBtn" class="px-2.5 py-1.5 rounded-lg btn-secondary text-xs flex items-center gap-1.5 text-zinc-600" title="Sign Out & Clear Session">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN APPLICATION SHELL ================= -->
+  <main class="w-full flex justify-center items-start mb-10">
+    <div id="appDeviceShell" class="app-container mode-laptop">
+      <!-- Subtle 3-Corridor Brand Accent Ribbon -->
+      <div class="corridor-ribbon"></div>
+
+      <!-- Minimal Mobile Preview Status Bar (Only visible in Phone Preview Mode) -->
+      <div class="phone-hardware-bar relative w-full h-10 items-center justify-between px-6 pt-1 select-none z-30 bg-white border-b border-zinc-100 hidden">
+        <span id="phoneClockDisplay" class="text-xs font-semibold font-mono text-zinc-800">07:28</span>
+        <div class="phone-speaker-pill"></div>
+        <div class="flex items-center gap-1.5 text-zinc-600">
+          <i data-lucide="wifi" class="w-3.5 h-3.5 text-blue-700"></i>
+          <span class="text-[10px] font-mono font-semibold text-zinc-700">LTE</span>
+        </div>
+      </div>
+
+      <!-- App Header -->
+      <header class="px-4 sm:px-6 py-3.5 border-b border-zinc-200 flex items-center justify-between gap-3 bg-white">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-700 to-teal-700 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-base font-bold text-zinc-900 font-display leading-none">CatchUp</h1>
+              <span class="text-[11px] font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">SRM AP</span>
+              <span id="headerGateCountdown" class="hidden md:inline-flex items-center gap-1 text-[11px] font-mono font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                62m to 08:30 gate
+              </span>
+            </div>
+            <p id="studentCityHeader" class="text-xs text-zinc-500 mt-0.5 truncate">Campus Transit Recovery • Private Portal</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+          <button id="openParentPortalBtn" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 text-emerald-800 font-medium text-xs flex items-center gap-1.5 pressable" title="Live Fleet Radar (53 Buses)">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-700"></i>
+            <span class="hidden sm:inline">Fleet Radar (53)</span>
+            <span class="sm:hidden">Radar</span>
+          </button>
+
+          <button id="headerSwitchStudentBtn" class="px-3 py-1.5 rounded-lg btn-secondary text-xs flex items-center gap-1.5" title="Student Sign-In">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-blue-700"></i>
+            <span class="hidden sm:inline">Sign In</span>
+            <span class="sm:hidden">Sign In</span>
+          </button>
+
+          <button id="openHelplineBtn" class="px-3 py-1.5 rounded-lg btn-secondary text-xs flex items-center gap-1.5" title="Transit Dispatch Helpline">
+            <i data-lucide="phone" class="w-3.5 h-3.5 text-amber-700"></i>
+            <span class="hidden sm:inline">Helpline</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable App Content -->
+      <div id="appScrollContainer" class="flex-1 overflow-y-auto scroll-content">
+
+        <!-- ================= SCREEN 0: PRIVATE STUDENT SIGN-IN ================= -->
+        <section id="loginView" class="view-panel space-y-5">
+
+          <!-- Architectural Transit Hero Banner -->
+          <div class="transit-board p-5 sm:p-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/10 border border-white/15 text-[11px] font-mono text-blue-100">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  SRM AP Amaravati • Private Student Transit Copilot
+                </div>
+                <h2 class="text-xl sm:text-2xl font-bold font-display text-white tracking-tight leading-snug">
+                  Missed your morning bus? Find the nearest corridor intercept in seconds.
+                </h2>
+                <p class="text-xs sm:text-sm text-blue-100/85 leading-relaxed max-w-xl">
+                  Enter your personal SRM AP Registration Number to privately access your assigned bus route, walking intercept plan, and 08:30 AM lab safety buffer.
+                </p>
+                <div class="flex items-center gap-2 pt-1 flex-wrap text-[11px] font-mono">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-500/20 text-blue-100 border border-blue-400/30">
+                    <span class="w-2 h-2 rounded-full bg-blue-400"></span> Guntur · 24 Routes
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-100 border border-teal-400/30">
+                    <span class="w-2 h-2 rounded-full bg-teal-300"></span> Vijayawada · 25 Routes
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-100 border border-amber-400/30">
+                    <span class="w-2 h-2 rounded-full bg-amber-300"></span> Tenali · 4 Routes
+                  </span>
+                </div>
+              </div>
+
+              <!-- Custom Transit Convergence Vector Graphic -->
+              <div class="lg:col-span-5">
+                <div class="transit-board-well p-3.5">
+                  <div class="flex items-center justify-between text-[10px] font-mono text-zinc-300 mb-1.5">
+                    <span>CORRIDOR CONVERGENCE</span>
+                    <span>NEERUKONDA HUB</span>
+                  </div>
+                  <svg viewBox="0 0 320 132" class="w-full h-28 block" role="img" aria-label="Three transit corridors converging to SRM AP Campus">
+                    <line x1="0" y1="33" x2="320" y2="33" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+                    <line x1="0" y1="66" x2="320" y2="66" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+                    <line x1="0" y1="99" x2="320" y2="99" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+
+                    <path d="M 22 24 C 110 20, 185 45, 274 66" fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-opacity="0.75"/>
+                    <path d="M 22 24 C 110 20, 185 45, 274 66" fill="none" stroke="#99f6e4" stroke-width="1.5" class="route-flow-dash"/>
+
+                    <path d="M 22 66 C 115 72, 185 66, 274 66" fill="none" stroke="#3b82f6" stroke-width="2.8" stroke-opacity="0.85"/>
+                    <path d="M 22 66 C 115 72, 185 66, 274 66" fill="none" stroke="#bfdbfe" stroke-width="1.5" class="route-flow-dash"/>
+
+                    <path d="M 22 108 C 115 108, 190 88, 274 66" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-opacity="0.75"/>
+                    <path d="M 22 108 C 115 108, 190 88, 274 66" fill="none" stroke="#fde68a" stroke-width="1.5" class="route-flow-dash"/>
+
+                    <circle cx="22" cy="24" r="4" fill="#14b8a6"/>
+                    <circle cx="115" cy="30" r="3" fill="#0f172a" stroke="#14b8a6" stroke-width="2"/>
+                    <circle cx="22" cy="66" r="4.5" fill="#3b82f6"/>
+                    <circle cx="118" cy="68" r="3.5" fill="#0f172a" stroke="#3b82f6" stroke-width="2"/>
+                    <circle cx="192" cy="67" r="3" fill="#0f172a" stroke="#60a5fa" stroke-width="2"/>
+                    <circle cx="22" cy="108" r="4" fill="#f59e0b"/>
+                    <circle cx="122" cy="100" r="3" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+
+                    <text x="32" y="18" fill="#99f6e4" font-size="9" font-family="JetBrains Mono, monospace">VJA</text>
+                    <text x="32" y="60" fill="#bfdbfe" font-size="9" font-family="JetBrains Mono, monospace">GNT</text>
+                    <text x="32" y="122" fill="#fde68a" font-size="9" font-family="JetBrains Mono, monospace">TNL</text>
+
+                    <circle cx="274" cy="66" r="13" fill="rgba(255,255,255,0.1)"/>
+                    <circle cx="274" cy="66" r="6" fill="#ffffff"/>
+                    <text x="274" y="90" text-anchor="middle" fill="#f9fafb" font-size="9" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">SRM AP</text>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sign-In Split Grid -->
+          <div class="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6">
+            <!-- Left Column: Exact Registration Number Lookup -->
+            <div class="lg:col-span-5 space-y-4">
+              <div class="transit-card p-4 sm:p-5 space-y-4">
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label for="loginRegNoInput" class="block text-xs font-semibold text-zinc-800">
+                      Student Registration Number
+                    </label>
+                    <span class="text-[10px] font-mono text-zinc-500">Exact ID required</span>
+                  </div>
+                  <div class="relative">
+                    <input
+                      type="text"
+                      id="loginRegNoInput"
+                      autocomplete="off"
+                      placeholder="e.g. AP25110070228"
+                      class="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-zinc-900 placeholder-zinc-400 font-mono uppercase focus:outline-none focus:border-blue-700 focus:bg-white transition-colors"
+                      value=""
+                    >
+                    <button id="clearLoginInputBtn" aria-label="Clear input" class="absolute right-2.5 top-2.5 p-0.5 text-zinc-400 hover:text-zinc-700 hidden">
+                      <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Idle Privacy Prompt (Shown before valid Reg No is entered) -->
+                <div id="loginIdlePrompt" class="well-blue p-3.5 text-xs text-blue-950 space-y-1">
+                  <div class="font-semibold flex items-center gap-1.5 text-blue-800">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Privacy-Protected Lookup</span>
+                  </div>
+                  <p class="text-[11px] text-blue-900/80 leading-relaxed">
+                    Student records are private. Enter your complete Registration Number (format <span class="font-mono font-semibold">AP25110070228</span>) to load only your personal pass and route.
+                  </p>
+                </div>
+
+                <!-- Not Found Feedback -->
+                <div id="loginErrorCard" class="well-rose p-3.5 text-xs text-red-900 space-y-1 hidden">
+                  <div class="font-semibold flex items-center gap-1.5 text-red-800">
+                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                    <span>Registration Number Not Found</span>
+                  </div>
+                  <p class="text-[11px] text-red-800/85 leading-relaxed">
+                    Verify your full SRM AP Registration Number or use the custom route entry below.
+                  </p>
+                </div>
+
+                <!-- Perforated Boarding Pass Preview (Hidden until exact match) -->
+                <div id="loginMatchCard" class="transit-well p-4 overflow-hidden hidden">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                      <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                      Student Pass Verified
+                    </span>
+                    <span id="previewRouteBadge" class="badge-pill badge-blue font-mono">—</span>
+                  </div>
+
+                  <div class="mt-2.5">
+                    <h3 id="previewStudentName" class="text-sm font-bold text-zinc-900">—</h3>
+                    <p id="previewStudentDept" class="text-xs text-zinc-500">—</p>
+                  </div>
+
+                  <div class="ticket-divider"></div>
+
+                  <div class="text-xs text-zinc-600 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <span class="text-[10px] uppercase tracking-wider text-zinc-400 block">Boarding Shelter</span>
+                      <strong id="previewBoarding" class="text-zinc-900 font-semibold truncate block">—</strong>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="text-[10px] uppercase tracking-wider text-zinc-400 block">Pickup</span>
+                      <span class="font-mono text-zinc-900 font-bold" id="previewPickup">—</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button id="submitLoginBtn" disabled class="w-full py-2.5 px-4 rounded-xl btn-primary text-sm flex items-center justify-center gap-2 opacity-50 cursor-not-allowed">
+                  <span>Open My Transit Copilot</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Custom Route & Stop Accordion -->
+              <div class="transit-card overflow-hidden">
+                <button id="toggleCustomDetailsBtn" class="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors">
+                  <span class="flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-3.5 h-3.5 text-teal-700"></i>
+                    Or enter custom route &amp; boarding stop
+                  </span>
+                  <i id="customDetailsArrow" data-lucide="chevron-down" class="w-4 h-4 text-zinc-400 transition-transform duration-200"></i>
+                </button>
+
+                <div id="customDetailsContent" class="hidden p-4 pt-3 space-y-3 border-t border-zinc-100 text-xs">
+                  <div>
+                    <label for="customNameInput" class="block text-xs font-medium text-zinc-600 mb-1">Your Name</label>
+                    <input type="text" id="customNameInput" placeholder="Enter your name" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-2 text-zinc-900 font-medium focus:outline-none focus:border-blue-700" value="">
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label for="customCorridorSelect" class="block text-xs font-medium text-zinc-600 mb-1">Corridor</label>
+                      <select id="customCorridorSelect" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-2 text-zinc-900 focus:outline-none focus:border-blue-700">
+                        <option value="Guntur">Guntur (G-1 to G-24)</option>
+                        <option value="Vijayawada">Vijayawada (V-1 to V-34)</option>
+                        <option value="Tenali">Tenali (TN-1 to TN-4)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="customRouteSelect" class="block text-xs font-medium text-zinc-600 mb-1">Route</label>
+                      <select id="customRouteSelect" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-2 text-zinc-900 font-mono focus:outline-none focus:border-blue-700">
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="customStopSelect" class="block text-xs font-medium text-zinc-600 mb-1">Boarding Stop</label>
+                    <select id="customStopSelect" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-2 text-zinc-900 focus:outline-none focus:border-blue-700">
+                    </select>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label for="customClassInput" class="block text-xs font-medium text-zinc-600 mb-1">Morning Lab</label>
+                      <input type="text" id="customClassInput" value="Morning Lab Session" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-2 text-zinc-900 focus:outline-none focus:border-blue-700">
+                    </div>
+                    <div>
+                      <label for="customCutoffSelect" class="block text-xs font-medium text-zinc-600 mb-1">Gate Cutoff</label>
+                      <select id="customCutoffSelect" class="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-2 py-2 text-zinc-900 font-mono focus:outline-none focus:border-blue-700">
+                        <option value="08:30 AM">08:30 AM</option>
+                        <option value="08:45 AM">08:45 AM</option>
+                        <option value="09:00 AM">09:00 AM</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <button id="applyCustomDetailsBtn" class="w-full py-2.5 rounded-xl btn-primary text-xs">
+                    Apply &amp; Launch Copilot
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Public Corridor Info (Default) OR Admin Directory (When Unlocked) -->
+            <div class="lg:col-span-7 space-y-4">
+
+              <!-- PUBLIC VIEW (Zero Student PII Exposed) -->
+              <div id="publicPrivacyOverview" class="space-y-4">
+                <div class="transit-card p-4 sm:p-5 space-y-3.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 class="text-sm font-bold text-zinc-900 font-display">University Transit Network</h3>
+                      <p class="text-xs text-zinc-500">Live route coverage across three Amaravati commuter corridors</p>
+                    </div>
+                    <span class="badge-pill badge-emerald">53 Active Routes</span>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div class="well-blue p-3.5 space-y-1">
+                      <span class="text-[11px] font-mono font-semibold text-blue-700 block">G-1 to G-24</span>
+                      <h4 class="font-bold text-zinc-900">Guntur Corridor</h4>
+                      <p class="text-[11px] text-zinc-600">24 buses · Syamala Nagar, Ring Rd, Brodipet, Vidyanagar</p>
+                    </div>
+                    <div class="well-teal p-3.5 space-y-1">
+                      <span class="text-[11px] font-mono font-semibold text-teal-700 block">V-1 to V-34</span>
+                      <h4 class="font-bold text-zinc-900">Vijayawada Corridor</h4>
+                      <p class="text-[11px] text-zinc-600">25 buses · Bandar Rd, Benz Circle, MG Rd, Patamata</p>
+                    </div>
+                    <div class="well-amber p-3.5 space-y-1">
+                      <span class="text-[11px] font-mono font-semibold text-amber-700 block">TN-1 to TN-4</span>
+                      <h4 class="font-bold text-zinc-900">Tenali Corridor</h4>
+                      <p class="text-[11px] text-zinc-600">4 buses · Vadlamudi, Jagarlamudi, Angalakuduru</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="transit-card p-4 flex items-start gap-3 well-emerald">
+                  <div class="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                  </div>
+                  <div class="space-y-1">
+                    <h4 class="text-xs font-bold text-emerald-950">SRM AP 75% Attendance Safeguard</h4>
+                    <p class="text-xs text-emerald-900/85 leading-relaxed">
+                      Missing morning practical sessions risks semester debarment. CatchUp computes walking intercepts and verified campus gate arrival before <strong class="font-mono">08:30 AM</strong>.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Admin Access Entry Card -->
+                <div class="transit-card p-4 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+                      <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                      <h4 class="text-xs font-bold text-zinc-900">Transport Admin Directory</h4>
+                      <p class="text-[11px] text-zinc-500">All student records and guardian contacts are locked to Admin access.</p>
+                    </div>
+                  </div>
+                  <button id="openAdminPanelBtn" class="px-3 py-1.5 rounded-lg btn-secondary text-xs font-semibold shrink-0">
+                    Admin Sign-In
+                  </button>
+                </div>
+              </div>
+
+              <!-- ADMIN-ONLY DIRECTORY PANEL (Hidden unless authenticated as Admin) -->
+              <div id="adminDirectoryCard" class="transit-card p-4 sm:p-5 space-y-4 hidden border-l-4 border-l-blue-700">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-sm font-bold text-zinc-900 font-display">Admin Student Directory</h3>
+                      <span class="badge-pill badge-blue">Admin Unlocked</span>
+                    </div>
+                    <p class="text-xs text-zinc-500 mt-0.5">Full access to featured students &amp; 2,608 university transit records</p>
+                  </div>
+                  <button id="adminLogoutBtn" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold pressable">
+                    Lock Admin
+                  </button>
+                </div>
+
+                <!-- Admin Directory Search -->
+                <div class="relative">
+                  <input
+                    type="text"
+                    id="adminSearchInput"
+                    autocomplete="off"
+                    placeholder="Search any student by Reg No, name, route (G-17), or stop..."
+                    class="w-full bg-zinc-50 border border-zinc-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-blue-700 focus:bg-white transition-colors"
+                  >
+                  <div class="absolute left-3 top-2.5 text-zinc-400">
+                    <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                  </div>
+                </div>
+
+                <div id="adminDirectoryResults" class="space-y-2 max-h-56 overflow-y-auto pr-1 hidden">
+                  <!-- Populated when admin searches -->
+                </div>
+
+                <div class="space-y-2">
+                  <span class="text-[11px] font-semibold text-zinc-600 block">Featured Day Scholar Profiles</span>
+                  <div class="space-y-2" id="quickLoginList">
+                    <!-- Populated only when Admin Mode is active -->
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ================= SCREEN 1: ACTIVE STATUS ================= -->
+        <section id="activeStatusView" class="view-panel space-y-5 hidden">
+
+          <!-- Student Boarding Pass Header Card -->
+          <div id="studentPassCard" class="transit-card corridor-stripe-guntur p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div id="studentAvatarContainer" class="avatar-initials">
+                  <span id="studentInitials">—</span>
+                </div>
+                <div>
+                  <h2 id="studentName" class="text-base sm:text-lg font-bold text-zinc-900 font-display leading-tight">—</h2>
+                  <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                    <span id="studentRegNo" class="text-xs font-mono text-blue-700 font-semibold">—</span>
+                    <span class="text-zinc-300">•</span>
+                    <span id="studentDept" class="text-xs text-zinc-500">—</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <div class="well-blue px-3 py-2">
+                  <span class="text-[10px] uppercase tracking-wider text-blue-700 block">Boarding Stop</span>
+                  <span id="boardingPointName" class="font-semibold text-zinc-900 block text-xs mt-0.5">—</span>
+                </div>
+                <div class="well-amber px-3 py-2">
+                  <span class="text-[10px] uppercase tracking-wider text-amber-800 block">Pickup</span>
+                  <span id="scheduledTimeDisplay" class="font-bold text-amber-950 font-mono block text-xs mt-0.5">—</span>
+                </div>
+                <div class="pl-1">
+                  <span id="routeBadge" class="badge-pill badge-blue font-mono">—</span>
+                  <p class="text-[11px] text-zinc-500 mt-1">Assigned route</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Two-Column Workspace -->
+          <div class="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5">
+
+            <!-- Left Column: High-Contrast Departure Board & Session -->
+            <div class="lg:col-span-6 space-y-4">
+
+              <!-- Dark Transit Departure Board Card -->
+              <div class="transit-board p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-blue-100 flex items-center gap-1.5">
+                    <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-300"></i>
+                    Live Departure Board
+                  </span>
+                  <span id="busStatusPill" class="badge-pill badge-board-rose font-mono">—</span>
+                </div>
+
+                <!-- Tabular Time Comparison Strip -->
+                <div class="grid grid-cols-2 gap-2.5 font-mono">
+                  <div class="transit-board-well p-3">
+                    <span class="text-[10px] font-sans uppercase tracking-wider text-zinc-400 block">Scheduled Pickup</span>
+                    <span id="passedTimeLabel" class="text-lg font-bold text-white block mt-0.5">—</span>
+                  </div>
+                  <div class="transit-board-well p-3">
+                    <span class="text-[10px] font-sans uppercase tracking-wider text-zinc-400 block">Current Clock</span>
+                    <span id="currentTimeDisplayHero" class="text-lg font-bold text-amber-300 block mt-0.5">—</span>
+                  </div>
+                </div>
+
+                <p id="departureNoticeText" class="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                  Checking bus departure status...
+                </p>
+
+                <!-- Panic Action CTA inside Board -->
+                <button id="panicButton" class="w-full py-3.5 px-4 rounded-xl btn-panic flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 text-left">
+                    <div class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                      <i data-lucide="zap" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div>
+                      <span class="block text-sm sm:text-base font-bold leading-tight">I missed my bus</span>
+                      <span class="block text-[11px] font-normal text-red-100 mt-0.5">Compute walking intercept &amp; alternate corridor</span>
+                    </div>
+                  </div>
+                  <i data-lucide="arrow-right" class="w-5 h-5 text-white shrink-0"></i>
+                </button>
+
+                <p class="text-[11px] text-blue-100/70">
+                  Cross-references 53 university bus routes and adjacent walking junctions at 80 m/min.
+                </p>
+              </div>
+
+              <!-- Morning Lab Cutoff -->
+              <div class="transit-card well-amber p-4 space-y-1.5 border-l-4 border-l-amber-500">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-700"></i>
+                    Morning Academic Session
+                  </span>
+                  <span id="labTimeBadge" class="badge-pill badge-amber font-mono">—</span>
+                </div>
+                <p id="labSubjectName" class="text-sm font-bold text-zinc-900">—</p>
+                <p id="attendanceWarningText" class="text-xs text-amber-950/80">—</p>
+              </div>
+
+              <!-- Original Timetable Accordion -->
+              <div class="transit-card overflow-hidden">
+                <button id="toggleOriginalScheduleBtn" class="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors">
+                  <span class="flex items-center gap-2">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-700"></i>
+                    <span id="origSchedTitle">View original route timetable</span>
+                  </span>
+                  <i id="origSchedArrow" data-lucide="chevron-down" class="w-4 h-4 text-zinc-400 transition-transform duration-200"></i>
+                </button>
+                <div id="originalScheduleContent" class="hidden px-4 pb-3.5 pt-2 border-t border-zinc-100 space-y-1.5 text-xs">
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Right Column: Cartographic Corridor Map, Parent Safeguard, Driver Contacts -->
+            <div class="lg:col-span-6 space-y-4">
+
+              <!-- Active Corridor Overview Map -->
+              <div class="transit-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-zinc-900 flex items-center gap-1.5">
+                    <i data-lucide="map" class="w-3.5 h-3.5 text-blue-700"></i>
+                    Corridor GIS Overview
+                  </span>
+                  <span class="text-[11px] font-mono text-zinc-500">Neerukonda Transit</span>
+                </div>
+
+                <div class="relative w-full h-52 bg-stone-50 rounded-xl border border-zinc-200 overflow-hidden flex items-center justify-center">
+                  <canvas id="activeCorridorMapCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-zinc-500 px-0.5 flex-wrap gap-2">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-600 inline-block"></span> Boarding Stop
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 h-0.5 bg-blue-700 inline-block"></span> Assigned Corridor
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-sm bg-zinc-900 inline-block"></span> Campus Gate
+                  </span>
+                </div>
+              </div>
+
+              <!-- Parent Safeguard Summary -->
+              <div class="transit-card p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-700"></i>
+                    Parent Safeguard Alert
+                  </span>
+                  <span class="badge-pill badge-emerald">Standby</span>
+                </div>
+
+                <div class="text-xs space-y-1.5 well-emerald p-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-emerald-900/75">Guardian</span>
+                    <span id="activeParentName" class="font-semibold text-zinc-900">—</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-emerald-900/75">Alert Line</span>
+                    <span id="activeParentPhone" class="font-mono text-zinc-900 font-medium">—</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button id="openParentPortalActiveBtn" class="flex-1 py-2 px-3 rounded-lg btn-secondary text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-700"></i>
+                    <span>Live Fleet Radar</span>
+                  </button>
+                  <button id="sendParentPingBtn" class="py-2 px-3 rounded-lg btn-secondary text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="bell" class="w-3.5 h-3.5 text-blue-700"></i>
+                    <span>Test Alert</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Driver & Dispatch Contact -->
+              <div class="transit-card p-4 space-y-2.5">
+                <h3 class="text-xs font-semibold text-zinc-800">Transit Dispatch &amp; Driver</h3>
+                <div class="space-y-2 text-xs">
+                  <div class="p-2.5 rounded-xl transit-well flex items-center justify-between gap-2">
+                    <div>
+                      <p class="font-semibold text-zinc-900">Assigned Bus Driver</p>
+                      <p data-driver-name class="text-[11px] text-zinc-500">—</p>
+                    </div>
+                    <a data-driver-call href="tel:+918632343000" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-[11px] font-semibold pressable">Call Driver</a>
+                  </div>
+                  <div class="p-2.5 rounded-xl transit-well flex items-center justify-between gap-2">
+                    <div>
+                      <p class="font-semibold text-zinc-900">Central Transport Helpdesk</p>
+                      <p class="text-[11px] text-zinc-500">Amaravati Dispatch Control</p>
+                    </div>
+                    <a href="tel:+918632343000" class="px-3 py-1.5 rounded-lg btn-secondary font-mono text-[11px] font-semibold">Call Desk</a>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ================= SCREEN 2: REROUTING SCAN ================= -->
+        <section id="reroutingSimulationView" class="hidden py-12 px-4 space-y-6 text-center view-panel max-w-md mx-auto">
+          <div class="relative w-28 h-28 mx-auto">
+            <div class="soft-radar-circle w-28 h-28"></div>
+            <div class="soft-radar-circle w-20 h-20"></div>
+            <div class="soft-radar-circle w-12 h-12"></div>
+            <div class="absolute inset-0 rounded-full radar-sweep"></div>
+            <div class="absolute inset-0 flex items-center justify-center">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-teal-700 text-white flex items-center justify-center">
+                <i data-lucide="navigation" class="w-5 h-5"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <h2 class="text-base font-bold text-zinc-900 font-display">Calculating Intercept Route</h2>
+            <p id="simScanStatusText" class="text-xs text-zinc-600 font-mono">Cross-referencing university transit network...</p>
+          </div>
+
+          <div class="w-full bg-zinc-200/70 rounded-full h-1.5 overflow-hidden">
+            <div id="simProgressBar" class="h-full bg-blue-700 rounded-full w-1/4 transition-all duration-300"></div>
+          </div>
+
+          <div class="transit-card p-4 text-left font-mono text-[11px] space-y-2 text-zinc-500">
+            <div id="scanLog1" class="text-zinc-900 flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-blue-700"></i>
+              <span>[0.1s] Boarding point mapped</span>
+            </div>
+            <div id="scanLog2" class="text-zinc-500 flex items-center gap-2">
+              <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+              <span>[0.4s] Scanning 53 routes across Guntur, Vijayawada &amp; Tenali</span>
+            </div>
+            <div id="scanLog3" class="text-zinc-400 flex items-center gap-2">
+              <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+              <span>[0.7s] Analyzing walking intercept @ 80 m/min</span>
+            </div>
+            <div id="scanLog4" class="text-zinc-400 flex items-center gap-2">
+              <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+              <span>[1.0s] Verifying 08:30 AM campus gate margin</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SCREEN 3: RECOVERY DECISION ================= -->
+        <section id="recoveryDecisionView" class="hidden space-y-5 view-panel">
+
+          <!-- High-Contrast Recovery Boarding Pass Hero -->
+          <div class="transit-board p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="badge-pill badge-board-emerald">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                Recovery Boarding Pass Ready
+              </span>
+              <span id="aiConfidenceBadge" class="text-xs font-mono text-blue-200 font-semibold">
+                —
+              </span>
+            </div>
+
+            <div class="mt-3.5">
+              <p class="text-[11px] uppercase tracking-wider text-blue-200/80 font-medium">Recommended Primary Intercept</p>
+              <h2 id="targetBusTitle" class="text-lg sm:text-2xl font-bold font-display text-white mt-0.5 leading-snug">
+                —
+              </h2>
+              <p id="targetDriverMeta" class="text-xs text-zinc-200 mt-1.5 flex items-center gap-2.5 flex-wrap">
+                —
+              </p>
+            </div>
+
+            <div class="ticket-divider-dark"></div>
+
+            <!-- 4-Tile Telemetry Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono">
+              <div class="transit-board-well p-3">
+                <span class="text-[10px] font-sans uppercase tracking-wider text-blue-200/80 block">Walk Distance</span>
+                <div id="metricWalkDist" class="text-base sm:text-lg font-bold text-white mt-0.5">—</div>
+                <span class="text-[10px] font-sans text-zinc-400">Paved route</span>
+              </div>
+
+              <div class="transit-board-well p-3">
+                <span class="text-[10px] font-sans uppercase tracking-wider text-teal-200/80 block">Walk Time</span>
+                <div id="metricWalkTime" class="text-base sm:text-lg font-bold text-teal-300 mt-0.5">—</div>
+                <span class="text-[10px] font-sans text-zinc-400">80 m/min pace</span>
+              </div>
+
+              <div class="transit-board-well p-3">
+                <span class="text-[10px] font-sans uppercase tracking-wider text-amber-200/80 block">Bus Pickup</span>
+                <div id="metricBusEta" class="text-base sm:text-lg font-bold text-amber-300 mt-0.5">—</div>
+                <span class="text-[10px] font-sans text-zinc-400">Intercept stop</span>
+              </div>
+
+              <div class="transit-board-well p-3 border-emerald-400/35 bg-emerald-950/45">
+                <span class="text-[10px] font-sans uppercase tracking-wider text-emerald-300 block">Safety Buffer</span>
+                <div id="metricSafetyBuffer" class="text-base sm:text-lg font-bold text-emerald-300 mt-0.5">—</div>
+                <span class="text-[10px] font-sans text-emerald-200/80">Catch margin</span>
+              </div>
+            </div>
+
+            <!-- Campus Gate Arrival Guarantee -->
+            <div class="mt-3.5 bg-emerald-500/20 border border-emerald-400/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 text-emerald-100 font-medium">
+                <i data-lucide="graduation-cap" class="w-4 h-4 text-emerald-300 shrink-0"></i>
+                <span>SRM AP Campus Gate Arrival</span>
+              </div>
+              <span id="campusGateEtaText" class="font-bold text-emerald-200 font-mono text-xs sm:text-sm">—</span>
+            </div>
+          </div>
+
+          <!-- Two-Column Recovery Workspace -->
+          <div class="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5">
+
+            <!-- Left Column: Directives & Actions -->
+            <div class="lg:col-span-6 space-y-4">
+
+              <!-- Parent Incident Notification Status -->
+              <div id="parentIncidentAlertCard" class="transit-card p-4 space-y-2 border-l-4 border-l-emerald-600">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    Parent Alert Dispatched
+                  </span>
+                  <span class="badge-pill badge-emerald">WhatsApp &amp; SMS</span>
+                </div>
+                <p id="parentAlertStatusDesc" class="text-xs text-zinc-600 leading-relaxed">
+                  Incident update prepared for <strong id="notifiedParentName" class="text-zinc-900">—</strong> (<span id="notifiedParentPhone" class="font-mono text-zinc-800">—</span>).
+                </p>
+                <div class="pt-1 flex items-center justify-between text-xs border-t border-zinc-100">
+                  <span class="text-zinc-500 flex items-center gap-1">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-700"></i> Delivered
+                  </span>
+                  <button id="viewParentAlertDetailsBtn" class="text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1 pressable">
+                    <span>View message &amp; radar</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Copilot Rationale -->
+              <div class="well-blue p-4 space-y-1.5">
+                <h3 class="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                  <i data-lucide="compass" class="w-3.5 h-3.5 text-blue-700"></i>
+                  Tactical Intercept Rationale
+                </h3>
+                <p id="copilotRationaleText" class="text-xs text-blue-950/80 leading-relaxed">
+                  Loading recovery directive...
+                </p>
+              </div>
+
+              <!-- Vertical Metro Step-by-Step Action Plan -->
+              <div class="transit-card p-4 sm:p-5 space-y-3">
+                <h3 class="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
+                  <i data-lucide="navigation" class="w-3.5 h-3.5 text-blue-700"></i>
+                  Step-by-Step Transit Sequence
+                </h3>
+                <div id="stepDirectivesContainer" class="transit-timeline space-y-3">
+                </div>
+              </div>
+
+              <!-- Primary Action Buttons -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button id="openWalkingNavBtn" class="py-2.5 px-4 rounded-xl btn-primary text-xs flex items-center justify-center gap-2">
+                  <i data-lucide="corner-up-right" class="w-4 h-4"></i>
+                  <span>Open Walking Route</span>
+                </button>
+                <button id="openAdvisorModalBtn" class="py-2.5 px-4 rounded-xl btn-secondary text-xs flex items-center justify-center gap-2">
+                  <i data-lucide="mail-check" class="w-4 h-4 text-emerald-700"></i>
+                  <span>Notify Class Advisor</span>
+                </button>
+              </div>
+
+            </div>
+
+            <!-- Right Column: Cartographic GIS Intercept Map & Alternatives -->
+            <div class="lg:col-span-6 space-y-4">
+
+              <div class="transit-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-zinc-900 flex items-center gap-1.5">
+                    <i data-lucide="map" class="w-3.5 h-3.5 text-blue-700"></i>
+                    Intercept Corridor Map
+                  </span>
+                  <span class="text-[11px] font-mono text-zinc-500">SRM AP GIS</span>
+                </div>
+
+                <div class="relative w-full h-60 bg-stone-50 rounded-xl border border-zinc-200 overflow-hidden flex items-center justify-center">
+                  <canvas id="transitMapCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] text-zinc-500 px-0.5 flex-wrap gap-2">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-600 inline-block"></span> Missed Stop
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-3 border-t-2 border-dashed border-blue-700 inline-block"></span> Walk Path
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></span> Intercept Stop
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-sm bg-zinc-900 inline-block"></span> Campus Gate
+                  </span>
+                </div>
+              </div>
+
+              <!-- Alternative Contingency Options -->
+              <div class="transit-card overflow-hidden">
+                <button id="toggleFallbackDrawerBtn" class="w-full p-4 flex items-center justify-between text-xs font-semibold text-zinc-900 hover:bg-zinc-50 transition-colors">
+                  <span class="flex items-center gap-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-teal-700"></i>
+                    <span>Alternative Options (<span id="fallbackCount">0</span>)</span>
+                  </span>
+                  <span class="flex items-center gap-2 text-zinc-500 font-normal">
+                    <span class="text-[11px]">Tap to expand</span>
+                    <i id="fallbackArrow" data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200"></i>
+                  </span>
+                </button>
+
+                <div id="fallbackDrawerContent" class="hidden px-4 pb-4 space-y-2 border-t border-zinc-100 pt-3">
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </section>
+
+      </div>
+
+      <!-- Sticky Mobile Bottom Bar -->
+      <nav class="mobile-bottom-nav h-14 bg-white/95 backdrop-blur-md border-t border-zinc-200 px-3 flex items-center justify-around z-30">
+        <button id="navLoginBtn" class="flex flex-col items-center gap-0.5 text-zinc-500 hover:text-zinc-900 pressable">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">Sign In</span>
+        </button>
+        <button id="navHomeBtn" class="flex flex-col items-center gap-0.5 text-blue-700 font-semibold pressable">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span class="text-[10px]">Status</span>
+        </button>
+        <button id="navRecoveryBtn" class="flex flex-col items-center gap-0.5 text-zinc-500 hover:text-zinc-900 pressable">
+          <i data-lucide="navigation" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">Recovery</span>
+        </button>
+        <button id="navParentBtn" class="flex flex-col items-center gap-0.5 text-zinc-500 hover:text-zinc-900 pressable">
+          <i data-lucide="radio" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">Radar</span>
+        </button>
+        <button id="navHelplineBtn" class="flex flex-col items-center gap-0.5 text-zinc-500 hover:text-zinc-900 pressable">
+          <i data-lucide="phone" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">Help</span>
+        </button>
+      </nav>
+
+    </div>
+  </main>
+
+  <!-- ================= MODAL 0: ADMIN AUTHENTICATION ================= -->
+  <div id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle" class="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50 hidden">
+    <div class="modal-panel w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="adminModalTitle" class="text-sm font-bold text-zinc-900 font-display">Admin Console Access</h3>
+            <p class="text-[11px] text-zinc-500">Authorized Transport Administrator Only</p>
+          </div>
+        </div>
+        <button id="closeAdminModalBtn" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 pressable">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="adminPasscodeInput" class="block text-xs font-semibold text-zinc-700 mb-1.5">Admin Passcode</label>
+          <input
+            type="password"
+            id="adminPasscodeInput"
+            autocomplete="off"
+            placeholder="Enter admin passcode"
+            class="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-sm text-zinc-900 font-mono focus:outline-none focus:border-blue-700 focus:bg-white transition-colors"
+          >
+        </div>
+
+        <p id="adminPasscodeError" class="text-xs text-red-700 font-medium hidden">
+          Incorrect admin passcode. Please try again.
+        </p>
+
+        <button id="adminPasscodeSubmitBtn" class="w-full py-2.5 px-4 rounded-xl btn-primary text-xs font-semibold">
+          Unlock Admin Directory
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 1: WALKING NAVIGATION ================= -->
+  <div id="walkingNavModal" role="dialog" aria-modal="true" aria-labelledby="walkingNavTitle" class="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50 hidden">
+    <div class="modal-panel w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center">
+            <i data-lucide="compass" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="walkingNavTitle" class="text-sm font-bold text-zinc-900 font-display">Walking Navigation</h3>
+            <p id="navHeadingSub" class="text-[11px] text-zinc-500 font-mono">Pace: 80 m/min</p>
+          </div>
+        </div>
+        <button id="closeWalkingNavBtn" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 pressable">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="transit-board p-4 flex items-start gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-wider text-blue-300 font-semibold">Next Turn Directive</span>
+          <h4 id="navNextDirective" class="text-sm font-semibold text-white mt-0.5 leading-snug">
+            Proceed toward the intercept shelter.
+          </h4>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+        <div class="well-blue p-2.5">
+          <span class="text-[10px] font-sans text-blue-800 block">Distance</span>
+          <span id="navDistRem" class="font-bold text-zinc-900 text-sm">—</span>
+        </div>
+        <div class="well-teal p-2.5">
+          <span class="text-[10px] font-sans text-teal-800 block">Walk Time</span>
+          <span id="navTimeRem" class="font-bold text-teal-800 text-sm">—</span>
+        </div>
+        <div class="well-amber p-2.5">
+          <span class="text-[10px] font-sans text-amber-800 block">Bus ETA</span>
+          <span id="navBusArrival" class="font-bold text-amber-950 text-sm">—</span>
+        </div>
+      </div>
+
+      <div class="well-emerald px-3 py-2.5 text-xs flex items-start gap-2">
+        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"></i>
+        <div class="min-w-0">
+          <span class="text-[10px] uppercase tracking-wider text-emerald-800 block">Destination Stop</span>
+          <span id="navTargetAddress" class="font-semibold text-zinc-900 block leading-snug">—</span>
+        </div>
+      </div>
+
+      <div class="pt-1 flex flex-col gap-2">
+        <a id="googleMapsExternalBtn" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl btn-primary text-xs flex items-center justify-center gap-2">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          <span>Open Walking Pin in Google Maps</span>
+        </a>
+        <button id="closeNavModalSecondaryBtn" class="w-full py-2 rounded-xl btn-secondary text-xs">
+          Back to Recovery Plan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: NOTIFY CLASS ADVISOR ================= -->
+  <div id="advisorModal" role="dialog" aria-modal="true" aria-labelledby="advisorModalTitle" class="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50 hidden">
+    <div class="modal-panel w-full max-w-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
+            <i data-lucide="file-badge-2" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="advisorModalTitle" class="text-sm font-bold text-zinc-900 font-display">Transit Delay Notice</h3>
+            <p class="text-[11px] text-zinc-500">SRM AP Attendance Buffer Memo</p>
+          </div>
+        </div>
+        <button id="closeAdvisorModalBtn" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 pressable">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="transit-well p-4 text-xs space-y-2.5 text-zinc-700">
+        <div class="flex items-center justify-between text-zinc-500 border-b border-zinc-200 pb-2 text-[11px] font-mono">
+          <span>REF: SRMAP/TRANSIT/2026</span>
+          <span class="text-emerald-700 font-semibold">Verified Intercept</span>
+        </div>
+        <div class="space-y-1">
+          <p><span class="text-zinc-500">To:</span> <span id="memoAdvisorName" class="font-semibold text-zinc-900">—</span></p>
+          <p><span class="text-zinc-500">Student:</span> <span id="memoStudentName" class="font-semibold text-zinc-900">—</span> (<span id="memoRegNo" class="font-mono text-zinc-700">—</span>)</p>
+          <p><span class="text-zinc-500">Session:</span> <span id="memoLabClass" class="text-zinc-900">—</span></p>
+        </div>
+        <p class="pt-2.5 text-xs leading-relaxed text-zinc-600 border-t border-zinc-200">
+          Respected Faculty, the student missed scheduled Route <span id="memoMissedRoute" class="font-mono font-semibold text-zinc-900">—</span> and has been rerouted via Route <span id="memoBackupRoute" class="font-mono font-semibold text-emerald-700">—</span>. Verified campus gate arrival is <span id="memoEtaArrival" class="font-mono font-semibold text-emerald-700">—</span>. Please grant transit buffer check-in.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button id="copyMemoBtn" class="py-2.5 px-3 rounded-xl btn-secondary text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-zinc-600"></i>
+          <span id="copyMemoBtnText">Copy Official Memo</span>
+        </button>
+
+        <a id="whatsappMemoBtn" href="#" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 pressable">
+          <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+          <span>Send via WhatsApp</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: TRANSIT DESK & DRIVER HOTLINE ================= -->
+  <div id="helplineModal" role="dialog" aria-modal="true" aria-labelledby="helplineModalTitle" class="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50 hidden">
+    <div class="modal-panel w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+        <h3 id="helplineModalTitle" class="text-sm font-bold text-zinc-900 flex items-center gap-2 font-display">
+          <i data-lucide="phone-call" class="w-4 h-4 text-emerald-700"></i>
+          SRM AP Transit Dispatch Hotline
+        </h3>
+        <button id="closeHelplineBtn" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 pressable">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <div class="p-3 rounded-xl transit-well flex items-center justify-between gap-2">
+          <div>
+            <h4 class="font-semibold text-zinc-900">Central Transport Helpdesk</h4>
+            <p class="text-[11px] text-zinc-500">Direct Transport Office PBX</p>
+          </div>
+          <a href="tel:+918632343000" class="px-3 py-1.5 rounded-lg btn-primary font-mono text-[11px]">Call Desk</a>
+        </div>
+
+        <div class="p-3 rounded-xl transit-well flex items-center justify-between gap-2">
+          <div>
+            <h4 class="font-semibold text-zinc-900">Assigned Bus Driver</h4>
+            <p id="helplineDriverName" data-driver-name class="text-[11px] text-zinc-500">Sign in to view your bus driver</p>
+          </div>
+          <a id="helplineDriverCallBtn" data-driver-call href="tel:+918632343000" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-[11px] font-semibold pressable">Call Driver</a>
+        </div>
+
+        <div class="p-3 rounded-xl transit-well flex items-center justify-between gap-2">
+          <div>
+            <h4 class="font-semibold text-zinc-900">Control Room WhatsApp</h4>
+            <p class="text-[11px] text-zinc-500">Real-time dispatch assistance</p>
+          </div>
+          <a href="https://wa.me/919440123999" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg btn-secondary font-mono text-[11px] font-semibold">WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FLOATING TOAST: PARENT ALERT DISPATCHED ================= -->
+  <div id="parentAlertToast" class="fixed top-5 right-5 z-[60] max-w-sm w-[calc(100vw-2rem)] toast-container p-4 -translate-y-20 opacity-0 pointer-events-none">
+    <div class="flex items-start gap-3">
+      <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+        <i data-lucide="bell-ring" class="w-4 h-4"></i>
+      </div>
+      <div class="flex-1 space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-zinc-900">Parent Alert Sent</span>
+          <span class="text-[10px] font-mono text-zinc-500" id="parentToastTime">—</span>
+        </div>
+        <p id="parentToastText" class="text-xs text-zinc-600 leading-snug">
+          SMS &amp; WhatsApp alert dispatched to guardian.
+        </p>
+        <div class="pt-1 flex items-center gap-3">
+          <button id="toastOpenParentPortalBtn" class="text-xs font-semibold text-blue-700 hover:text-blue-800 flex items-center gap-1 pressable">
+            <span>View Parent Portal</span>
+            <i data-lucide="arrow-right" class="w-3 h-3"></i>
+          </button>
+          <button id="toastDismissBtn" class="text-xs text-zinc-500 hover:text-zinc-800 pressable">Dismiss</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: PARENT PORTAL & FLEET LIVE RADAR ================= -->
+  <div id="parentPortalModal" role="dialog" aria-modal="true" aria-labelledby="parentPortalTitle" class="fixed inset-0 modal-backdrop flex items-center justify-center p-3 sm:p-5 z-50 hidden">
+    <div class="modal-panel w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-zinc-200 flex items-center justify-between bg-white">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-700 text-white flex items-center justify-center">
+            <i data-lucide="radio" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="parentPortalTitle" class="text-sm sm:text-base font-bold text-zinc-900 font-display">Parent Safeguard &amp; Fleet Radar</h3>
+              <span class="badge-pill badge-emerald font-mono">53 Buses Live</span>
+            </div>
+            <p class="text-xs text-zinc-500">SRM University AP • Real-time Telemetry Network</p>
+          </div>
+        </div>
+
+        <button id="closeParentPortalBtn" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 pressable">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div class="px-5 pt-2 border-b border-zinc-200 flex items-center gap-5 bg-zinc-50">
+        <button id="parentTabAlertsBtn" class="py-2.5 text-xs font-semibold flex items-center gap-2 border-b-2 border-blue-700 text-zinc-900 transition-colors">
+          <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-blue-700"></i>
+          <span>Guardian Incident Alert</span>
+        </button>
+        <button id="parentTabRadarBtn" class="py-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 flex items-center gap-2 border-b-2 border-transparent transition-colors">
+          <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-700"></i>
+          <span>Live Fleet Radar (53)</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Tab Content -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 bg-white">
+
+        <!-- TAB 1: GUARDIAN INCIDENT ALERT -->
+        <div id="parentTabAlertsContent" class="space-y-4">
+
+          <!-- Locked state when no student is signed in and not Admin -->
+          <div id="parentAlertsLockedNotice" class="well-blue p-5 text-center space-y-2 hidden">
+            <i data-lucide="shield-check" class="w-6 h-6 text-blue-700 mx-auto"></i>
+            <h4 class="text-sm font-bold text-zinc-900">Guardian Details Are Private</h4>
+            <p class="text-xs text-zinc-600 max-w-md mx-auto">
+              Sign in with your SRM AP Registration Number (or unlock Admin Console) to view guardian contact details and incident alerts. Public Fleet Radar remains accessible on the next tab.
+            </p>
+          </div>
+
+          <div id="parentAlertsBody" class="space-y-4">
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-700"></i>
+                  Automated Safeguard Status
+                </span>
+                <span id="parentModalIncidentPill" class="badge-pill badge-rose font-mono">—</span>
+              </div>
+              <p id="parentModalIncidentDesc" class="text-xs text-amber-950/80 leading-relaxed">
+                Sign in to view transit incident details.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+              <!-- Guardian Contact Card -->
+              <div class="transit-card p-4 space-y-3">
+                <h4 class="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
+                  <i data-lucide="users" class="w-3.5 h-3.5 text-blue-700"></i>
+                  Registered Guardian
+                </h4>
+                <div class="space-y-2 text-xs">
+                  <div class="p-2.5 rounded-lg transit-well flex items-center justify-between">
+                    <span class="text-zinc-500">Guardian</span>
+                    <span id="portalParentName" class="font-semibold text-zinc-900">—</span>
+                  </div>
+                  <div class="p-2.5 rounded-lg transit-well flex items-center justify-between">
+                    <span class="text-zinc-500">Alert Mobile</span>
+                    <span id="portalParentPhone" class="font-mono text-zinc-900 font-semibold">—</span>
+                  </div>
+                  <div class="p-2.5 rounded-lg transit-well flex items-center justify-between">
+                    <span class="text-zinc-500">Channel</span>
+                    <span class="badge-pill badge-emerald">WhatsApp + SMS</span>
+                  </div>
+                </div>
+
+                <div class="pt-1 space-y-2">
+                  <a id="portalSendWhatsAppBtn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center justify-center gap-2 pressable">
+                    <i data-lucide="message-square" class="w-4 h-4"></i>
+                    <span>Send WhatsApp Alert to Parent</span>
+                  </a>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button id="portalSendSmsBtn" class="py-2 px-3 rounded-lg btn-secondary text-xs flex items-center justify-center gap-1.5">
+                      <i data-lucide="send" class="w-3.5 h-3.5 text-blue-700"></i>
+                      <span>Test SMS</span>
+                    </button>
+                    <button id="portalCopyLinkBtn" class="py-2 px-3 rounded-lg btn-secondary text-xs flex items-center justify-center gap-1.5">
+                      <i data-lucide="share-2" class="w-3.5 h-3.5 text-zinc-600"></i>
+                      <span id="portalCopyLinkText">Copy Link</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Message Preview Card -->
+              <div class="transit-well p-4 space-y-2.5">
+                <div class="flex items-center justify-between border-b border-zinc-200 pb-2">
+                  <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded-full bg-emerald-700 flex items-center justify-center text-white text-[10px] font-bold">
+                      S
+                    </div>
+                    <div>
+                      <h5 class="text-xs font-semibold text-zinc-900">SRM AP Transit Dispatch</h5>
+                      <p class="text-[10px] text-emerald-700 font-medium">Official Guardian Message</p>
+                    </div>
+                  </div>
+                  <span class="text-[10px] font-mono text-zinc-500" id="portalBubbleTime">—</span>
+                </div>
+
+                <div class="bg-white border border-zinc-200 rounded-xl p-3 text-xs text-zinc-700 space-y-2 leading-relaxed">
+                  <p class="text-emerald-800 font-semibold">[SRM AP Campus Transit Safeguard]</p>
+                  <p class="text-[11px] text-zinc-600">
+                    Dear <span id="waParentGreeting" class="font-medium text-zinc-900">—</span>,<br>
+                    Your ward <strong id="waStudentName" class="text-zinc-900">—</strong> (<span id="waStudentReg" class="font-mono text-zinc-700">—</span>) missed Route <span id="waMissedRoute" class="font-mono font-semibold">—</span> at <span id="waMissedStop">—</span> (<span id="waMissedTime" class="font-mono">—</span>).
+                  </p>
+                  <div class="bg-zinc-50 p-2.5 rounded-lg border border-zinc-200 text-[11px] font-mono space-y-1 text-zinc-700">
+                    <p class="font-sans font-semibold text-zinc-900">Recovery Plan Engaged:</p>
+                    <p>Bus: <strong id="waTargetBus" class="text-zinc-900">—</strong></p>
+                    <p>Stop: <span id="waTargetStop">—</span></p>
+                    <p>Driver: <span id="waDriverContact">—</span></p>
+                    <p>Gate ETA: <strong id="waEtaArrival" class="text-emerald-700">—</strong></p>
+                  </div>
+                  <p class="text-[10px] text-blue-700 underline break-all font-mono" id="waTrackingUrl">—</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: FLEET LIVE RADAR -->
+        <div id="parentTabRadarContent" class="space-y-4 hidden">
+
+          <!-- Corridor Filter & Search -->
+          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5 flex-wrap" id="fleetCorridorFilterPills">
+              <button class="fleet-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-700 text-white pressable" data-corridor="All">
+                All Fleet (53)
+              </button>
+              <button class="fleet-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium btn-secondary" data-corridor="Guntur">
+                Guntur (24)
+              </button>
+              <button class="fleet-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium btn-secondary" data-corridor="Vijayawada">
+                Vijayawada (25)
+              </button>
+              <button class="fleet-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium btn-secondary" data-corridor="Tenali">
+                Tenali (4)
+              </button>
+            </div>
+
+            <div class="relative w-full md:w-72">
+              <input
+                type="text"
+                id="fleetSearchInput"
+                autocomplete="off"
+                placeholder="Search route, driver, plate, stop..."
+                class="w-full bg-zinc-50 border border-zinc-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-blue-700 focus:bg-white transition-colors"
+              >
+              <div class="absolute left-3 top-2.5 text-zinc-400">
+                <i data-lucide="search" class="w-3.5 h-3.5"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Corridor Convergence Map -->
+          <div class="transit-card p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs flex-wrap gap-2">
+              <span class="font-semibold text-zinc-800 flex items-center gap-1.5">
+                <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-700"></i>
+                Corridor Convergence Map
+              </span>
+              <span class="text-[11px] text-zinc-500 flex items-center gap-3">
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></span> En Route
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-blue-700 inline-block"></span> Priority / Companion
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-sm bg-zinc-900 inline-block"></span> Campus
+                </span>
+              </span>
+            </div>
+
+            <div class="relative w-full h-40 bg-stone-50 rounded-xl border border-zinc-200 overflow-hidden flex items-center justify-center">
+              <canvas id="fleetRadarCanvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- Fleet Metrics Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono">
+            <div class="well-blue p-2.5">
+              <span class="text-[10px] font-sans text-blue-800 block">Showing Fleet</span>
+              <span id="fleetTotalCount" class="font-bold text-zinc-900 text-sm">53 Buses</span>
+            </div>
+            <div class="well-emerald p-2.5">
+              <span class="text-[10px] font-sans text-emerald-800 block">Status</span>
+              <span id="fleetActiveCount" class="font-bold text-emerald-800 text-sm">53 Active</span>
+            </div>
+            <div class="well-amber p-2.5">
+              <span class="text-[10px] font-sans text-amber-800 block">Gate Cutoff</span>
+              <span class="font-bold text-amber-950 text-sm">08:30 AM</span>
+            </div>
+            <div class="well-teal p-2.5">
+              <span class="text-[10px] font-sans text-teal-800 block">Telemetry</span>
+              <span class="font-bold text-teal-800 text-sm">Live Sync</span>
+            </div>
+          </div>
+
+          <!-- Fleet Cards List -->
+          <div id="fleetBusListContainer" class="space-y-2.5 max-h-[440px] overflow-y-auto pr-1">
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 border-t border-zinc-200 flex items-center justify-between bg-zinc-50 text-xs">
+        <span class="text-zinc-500 font-mono text-[11px]">
+          SRM AP Transport Helpline: +91 863 234 3000
+        </span>
+        <button id="closeParentPortalFooterBtn" class="px-3.5 py-1.5 rounded-lg btn-secondary text-xs">
+          Close
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

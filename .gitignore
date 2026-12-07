@@ -1,0 +1,17 @@
+# Operating System / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python / Intermediate Extraction Artifacts
+__pycache__/
+*.pyc
+extracted_directory.json
+build_full_directory.py
+update_data_script.py
+check_ids.py
+
+# Node
+node_modules/
+npm-debug.log*
