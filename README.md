@@ -3,9 +3,9 @@
 > **Problem Statement PS03 — "The Next Decision"**  
 > *Transforming static university bus timetables into instant, high-confidence walking intercepts and recovery plans so day scholars never miss morning labs.*
 
+- **Live Website (Vercel):** [https://catchup-steel.vercel.app/](https://catchup-steel.vercel.app/)
 - **GitHub Repository:** [https://github.com/ShaikHasnain-2007/CatchUp](https://github.com/ShaikHasnain-2007/CatchUp)
 - **Clone URL:** `https://github.com/ShaikHasnain-2007/CatchUp.git`
-- **Live Site (GitHub Pages):** [https://shaikhasnain-2007.github.io/CatchUp/](https://shaikhasnain-2007.github.io/CatchUp/) *(enable Pages on `main` branch in repository Settings → Pages)*
 
 ---
 
